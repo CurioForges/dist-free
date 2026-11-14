@@ -9,11 +9,6 @@ on:
     paths:
       - 'artifacts.free.json'
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 只打印要推的文件，不真正上传
-        type: boolean
-        default: false
 
 jobs:
   mirror:
@@ -24,7 +19,7 @@ jobs:
       GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
       GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
       GITLAB_PROJECT: AtelierAll%2FDomainFree
-      DRY_RUN: ${{ inputs.dry_run }}
+      DRY_RUN: ${{ env.DRY_RUN_DEFAULT }}
     steps:
       - name: Check credentials
         id: creds
