@@ -17,7 +17,7 @@ jobs:
     env:
       GITEA_URL: https://atelier.hurcaguari.top
       GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
-      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+      GITLAB_TOKEN: ${{ secrets.ATELIER_GITLAB_TOKEN }}
       GITLAB_PROJECT: AtelierAll%2FDomainFree
       DRY_RUN: ${{ env.DRY_RUN_DEFAULT }}
     steps:
