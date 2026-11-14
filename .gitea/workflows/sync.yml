@@ -160,3 +160,59 @@ jobs:
             $lb = @{ name = $l.name; url = $l.url; link_type = 'package' } | ConvertTo-Json -Compress
             try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($lb)) -TimeoutSec 60 | Out-Null; "  link: $($l.name)" } catch { "  link exists: $($l.name)" }
           }
+  mirror-cnb:
+    runs-on: linux-x64
+    timeout-minutes: 60
+    env:
+      GITEA_URL: https://atelier.hurcaguari.top
+      GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
+      CNB_TOKEN: ${{ secrets.ATELIER_CNB_TOKEN }}
+      CNB_API: https://api.cnb.cool
+    steps:
+      - name: Mirror free artifacts to CNB
+        shell: pwsh
+        run: |
+          if (-not $env:CNB_TOKEN) { "no cnb token, skip"; exit 0 }
+          $accept = 'application/vnd.cnb.api+json'
+          $auth = @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = $accept }
+
+          $manifest = Invoke-RestMethod -Uri "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json" -TimeoutSec 30
+          $kernel = $manifest.kernel_version
+          $tag = "v$kernel"
+          $repo = 'Atelier-2026/DomainFree'
+
+          function Get-OrCreateRelease($repo, $tag, $name, $desc) {
+            $list = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases" -Headers $auth -TimeoutSec 30
+            $hit = @($list) | Where-Object { $_.tag_name -eq $tag -or $_.tag -eq $tag } | Select-Object -First 1
+            if ($hit) { return $hit.id }
+            $body = @{ tag_name = $tag; name = $name; description = $desc } | ConvertTo-Json -Compress
+            try {
+              $r = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
+              return $r.id
+            } catch {
+              "create release failed: $($_.Exception.Message)"
+              return $null
+            }
+          }
+
+          $relId = Get-OrCreateRelease $repo $tag "Atelier $tag" "Collected domain artifacts for kernel $kernel"
+          "cnb release id: $relId"
+          if (-not $relId) { throw 'cannot resolve cnb release' }
+
+          New-Item -ItemType Directory -Force dl | Out-Null
+          foreach ($p in $manifest.artifacts.PSObject.Properties) {
+            $asset = $p.Value.asset
+            $local = Join-Path 'dl' $asset
+            if (-not (Test-Path $local)) {
+              Invoke-WebRequest -Uri "$env:GITEA_URL/Atelier/dist-free/releases/download/$tag/$asset" -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
+            }
+            $size = (Get-Item $local).Length
+            $b = @{ asset_name = $asset; size = $size; overwrite = $true; ttl = 0 } | ConvertTo-Json -Compress
+            try {
+              $u = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/asset-upload-url" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 60
+              & curl.exe -sS -X PUT -T $local "$($u.upload_url)" | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw "upload failed ($LASTEXITCODE)" }
+              if ($u.verify_url) { try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
+              "  [ok] $($p.Name): $asset"
+            } catch { "  [fail] $($p.Name): $($_.Exception.Message)" }
+          }
