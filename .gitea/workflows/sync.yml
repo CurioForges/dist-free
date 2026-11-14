@@ -201,6 +201,28 @@ jobs:
             }
           }
 
+          # --- 尝试建 release 的几种变体，打印服务端返回体 ---
+          $variants = @(
+            @{ name='json+cnb'; ct='application/vnd.cnb.api+json' },
+            @{ name='json';     ct='application/json' }
+          )
+          foreach ($v in $variants) {
+            $b = @{ tag_name = 'probe-diag'; name = 'probe'; body = 'diag'; draft = $true; prerelease = $false; target_commitish = 'master' } | ConvertTo-Json -Compress
+            try {
+              $r = Invoke-WebRequest -Uri "$env:CNB_API/Atelier-2026/DomainFree/-/releases" -Method Post `
+                -Headers @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = 'application/vnd.cnb.api+json' } `
+                -ContentType $v.ct -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 30
+              "  [probe $($v.name)] $($r.StatusCode)"
+            } catch {
+              $resp = $_.Exception.Response
+              $body = ''
+              if ($resp) {
+                try { $sr = New-Object System.IO.StreamReader($resp.GetResponseStream()); $body = $sr.ReadToEnd() } catch { }
+                "  [probe $($v.name)] HTTP $($resp.StatusCode.value__) body=$body"
+              } else { "  [probe $($v.name)] $($_.Exception.Message)" }
+            }
+          }
+
           $manifest = Invoke-RestMethod -Uri "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json" -TimeoutSec 30
           $kernel = $manifest.kernel_version
           $tag = "v$kernel"
