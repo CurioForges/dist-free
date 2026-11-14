@@ -28,9 +28,9 @@
     "engines": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.1",
-      "asset": "AtelierEngines-v0.0.5-k0.0.1-s0.0.1-aa60a8b3c8c377fda2e643107a4f6c8980f388cd.zip",
-      "source_sha": "aa60a8b3c8c377fda2e643107a4f6c8980f388cd",
-      "digest": "sha256:9886217ebc28402813c7ff5f52f43e2e82d75fdb5d3e109024ccc952fe2fcd6a"
+      "asset": "AtelierEngines-v0.0.6-k0.0.1-s0.0.1-7663fe55ffaa09fed7a13fe457a92de41ea1535b.zip",
+      "source_sha": "7663fe55ffaa09fed7a13fe457a92de41ea1535b",
+      "digest": "sha256:dbc20817a9fe5918d41c3b26e40058c5970f80d90c5abcf3eecd343846c45c7b"
     }
   }
 }
