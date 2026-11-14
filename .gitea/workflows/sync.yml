@@ -85,3 +85,34 @@ jobs:
           }
           "结果: 上传 $ok / 跳过 $skip / 失败 $fail"
           if ($fail -gt 0) { throw "有 $fail 个资产推送失败" }
+      - name: Create GitLab releases with asset links
+        shell: pwsh
+        run: |
+          if (-not $env:GITLAB_TOKEN) { "no token, skip release step"; exit 0 }
+          $plan = Get-Content mirror-plan.json -Raw | ConvertFrom-Json
+          $tag = "v$($plan[0].kernel)"
+          $proj = $env:GITLAB_PROJECT
+          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
+
+          # 1) 建 release（已存在则忽略）
+          $body = @{ tag_name = $tag; name = "Atelier $tag"; description = "Collected domain artifacts for kernel $($plan[0].kernel)"; ref = 'master' } | ConvertTo-Json -Compress
+          try {
+            Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60 | Out-Null
+            "release $tag created"
+          } catch { "release $tag exists or failed: $($_.Exception.Message)" }
+
+          # 2) 每个域一个 asset link
+          $added = 0
+          foreach ($item in $plan) {
+            $asset = $item.asset
+            $domain = $item.domain
+            $ver = ($asset -split '-v')[1].Split('-')[0]
+            $pkgUrl = "https://gitlab.com/$($proj.Replace('%2F','/'))/-/packages/generic/atelier-$domain/$ver/$asset"
+            $linkBody = @{ name = $asset; url = $pkgUrl; link_type = 'package' } | ConvertTo-Json -Compress
+            try {
+              Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($linkBody)) -TimeoutSec 60 | Out-Null
+              "  link: $domain -> $asset"
+              $added++
+            } catch { "  link exists: $domain" }
+          }
+          "asset links added: $added"
