@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "note": "域分级：free 直接公开下载，paid 需授权才能获取",
+  "free": ["web", "scheduler", "engines", "pipelines", "video"],
+  "paid": ["publishers", "daemons"],
+  "removed": ["media"],
+  "license": "paid 域的用户授权信息保存在 dist-paid"
+}
