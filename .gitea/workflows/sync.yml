@@ -12,7 +12,7 @@ on:
 
 jobs:
   mirror:
-    runs-on: windows-x64
+    runs-on: linux-x64
     timeout-minutes: 90
     env:
       GITEA_URL: https://atelier.hurcaguari.top
