@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "train": "0.5.2",
+  "train": "0.0.1",
   "kernel_version": "0.0.1",
   "sdk_version": "0.0.1",
   "artifacts": {
@@ -28,9 +28,9 @@
     "engines": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.1",
-      "asset": "AtelierEngines-v0.0.2-k0.0.1-s0.0.1-68a394115c9cdf7e338f8b343442d461dc963a8f.zip",
-      "source_sha": "68a394115c9cdf7e338f8b343442d461dc963a8f",
-      "digest": "sha256:5d8a7a1b33263ded8993c908095d7b7f898aa15a644ac144bb9e46cd82847ab0"
+      "asset": "AtelierEngines-v0.0.5-k0.0.1-s0.0.1-aa60a8b3c8c377fda2e643107a4f6c8980f388cd.zip",
+      "source_sha": "aa60a8b3c8c377fda2e643107a4f6c8980f388cd",
+      "digest": "sha256:9886217ebc28402813c7ff5f52f43e2e82d75fdb5d3e109024ccc952fe2fcd6a"
     }
   }
 }
