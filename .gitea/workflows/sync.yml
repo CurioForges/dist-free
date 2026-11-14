@@ -116,3 +116,47 @@ jobs:
             } catch { "  link exists: $domain" }
           }
           "asset links added: $added"
+  mirror-kernel:
+    runs-on: linux-x64
+    timeout-minutes: 30
+    env:
+      GITEA_URL: https://atelier.hurcaguari.top
+      GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
+      GITLAB_TOKEN: ${{ secrets.ATELIER_GITLAB_TOKEN }}
+      KERNEL_PROJECT: AtelierAll%2FKernel
+    steps:
+      - name: Mirror kernel runtime and SDK
+        shell: pwsh
+        run: |
+          if (-not $env:GITLAB_TOKEN) { "no gitlab token, skip"; exit 0 }
+          $h = @{ Authorization = "token $($env:GITEA_TOKEN)" }
+          $rel = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/core-kernel/releases?limit=1" -Headers $h -TimeoutSec 30
+          $tag = $rel[0].tag_name
+          $ver = $tag.TrimStart('v')
+          $proj = $env:KERNEL_PROJECT
+          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
+          "kernel release: $tag ($($rel[0].assets.Count) assets)"
+
+          New-Item -ItemType Directory -Force dl | Out-Null
+          $links = @()
+          foreach ($a in $rel[0].assets) {
+            if ($a.name -like '*.sha256') { continue }
+            $local = Join-Path 'dl' $a.name
+            if (-not (Test-Path $local)) {
+              Invoke-WebRequest -Uri $a.browser_download_url -Headers $h -OutFile $local -TimeoutSec 600
+            }
+            $pkgUrl = "https://gitlab.com/api/v4/projects/$proj/packages/generic/atelier-kernel/$ver/$($a.name)"
+            try {
+              Invoke-RestMethod -Uri $pkgUrl -Method Put -InFile $local -Headers $hdr -TimeoutSec 600 | Out-Null
+              "  [ok] $($a.name)"
+            } catch { "  [fail] $($a.name): $($_.Exception.Message)" }
+            $links += [pscustomobject]@{ name = $a.name; url = "https://gitlab.com/$(($proj -replace '%2F','/'))/-/packages/generic/atelier-kernel/$ver/$($a.name)" }
+          }
+
+          $body = @{ tag_name = $tag; name = "Atelier Kernel $tag"; description = "Kernel runtime and SDKs for $ver"; ref = 'master' } | ConvertTo-Json -Compress
+          try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60 | Out-Null; "release $tag created" } catch { "release $tag exists" }
+
+          foreach ($l in $links) {
+            $lb = @{ name = $l.name; url = $l.url; link_type = 'package' } | ConvertTo-Json -Compress
+            try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($lb)) -TimeoutSec 60 | Out-Null; "  link: $($l.name)" } catch { "  link exists: $($l.name)" }
+          }
