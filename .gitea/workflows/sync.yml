@@ -176,6 +176,14 @@ jobs:
           $accept = 'application/vnd.cnb.api+json'
           $auth = @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = $accept }
 
+          # --- 诊断：确认用的是哪个 token、哪个账号 ---
+          $fp = if ($env:CNB_TOKEN.Length -ge 8) { $env:CNB_TOKEN.Substring(0,4) + '...' + $env:CNB_TOKEN.Substring($env:CNB_TOKEN.Length-4) } else { '(short)' }
+          "  [diag] token fingerprint: $fp (len=$($env:CNB_TOKEN.Length))"
+          try {
+            $me = Invoke-RestMethod -Uri "$env:CNB_API/user" -Headers @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = 'application/vnd.cnb.api+json' } -TimeoutSec 30
+            "  [diag] whoami: $($me.username) / $($me.nickname)"
+          } catch { "  [diag] whoami failed: $($_.Exception.Message)" }
+
           # --- 诊断：确认账号对目标仓库的权限 ---
           foreach ($slug in 'Atelier-2026/DomainFree','atelier-2026/domainfree') {
             try {
