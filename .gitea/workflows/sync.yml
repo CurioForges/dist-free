@@ -179,10 +179,16 @@ jobs:
           # --- 诊断：确认用的是哪个 token、哪个账号 ---
           $fp = if ($env:CNB_TOKEN.Length -ge 8) { $env:CNB_TOKEN.Substring(0,4) + '...' + $env:CNB_TOKEN.Substring($env:CNB_TOKEN.Length-4) } else { '(short)' }
           "  [diag] token fingerprint: $fp (len=$($env:CNB_TOKEN.Length))"
+          foreach ($u in '/user','/users/me','/user/info') {
+            try {
+              $me = Invoke-RestMethod -Uri "$env:CNB_API$u" -Headers @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = 'application/vnd.cnb.api+json' } -TimeoutSec 20
+              "  [diag] $u -> $($me.username) / $($me.nickname)"
+            } catch { "  [diag] $u -> $($_.Exception.Message)" }
+          }
           try {
-            $me = Invoke-RestMethod -Uri "$env:CNB_API/user" -Headers @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = 'application/vnd.cnb.api+json' } -TimeoutSec 30
-            "  [diag] whoami: $($me.username) / $($me.nickname)"
-          } catch { "  [diag] whoami failed: $($_.Exception.Message)" }
+            $grp = Invoke-RestMethod -Uri "$env:CNB_API/Atelier-2026" -Headers @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = 'application/vnd.cnb.api+json' } -TimeoutSec 20
+            "  [diag] group: name=$($grp.name) visibility=$($grp.visibility) role=$($grp.role) permission=$($grp.permission)"
+          } catch { "  [diag] group -> $($_.Exception.Message)" }
 
           # --- 诊断：确认账号对目标仓库的权限 ---
           foreach ($slug in 'Atelier-2026/DomainFree','atelier-2026/domainfree') {
