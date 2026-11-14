@@ -1,0 +1,92 @@
+name: Mirror free artifacts
+
+# 把 dist-free 的产物推送到外部镜像（GitLab / CNB）。
+# 只处理 free 产物；paid 永不外发。
+# 触发：清单变化或手动；家宽上传，只推 sha 变化的资产。
+
+on:
+  push:
+    paths:
+      - 'artifacts.free.json'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 只打印要推的文件，不真正上传
+        type: boolean
+        default: false
+
+jobs:
+  mirror:
+    runs-on: windows-x64
+    timeout-minutes: 90
+    env:
+      GITEA_URL: https://atelier.hurcaguari.top
+      GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
+      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+      GITLAB_PROJECT: ${{ vars.GITLAB_PROJECT || 'AtelierAll%2FDomainFree' }}
+      DRY_RUN: ${{ inputs.dry_run || 'false' }}
+    steps:
+      - name: Check credentials
+        id: creds
+        shell: pwsh
+        run: |
+          $hasGitlab = -not [string]::IsNullOrWhiteSpace($env:GITLAB_TOKEN)
+          "has_gitlab=$hasGitlab" >> $env:GITHUB_OUTPUT
+          if (-not $hasGitlab) { "::warning::GITLAB_TOKEN 未配置，仅做本地校验（dry run）" }
+
+      - name: Read manifest
+        shell: pwsh
+        run: |
+          $url = "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json"
+          $manifest = Invoke-RestMethod -Uri $url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -TimeoutSec 30
+          $rows = @()
+          foreach ($p in $manifest.artifacts.PSObject.Properties) {
+            $rows += [pscustomobject]@{
+              domain = $p.Name
+              asset  = $p.Value.asset
+              digest = $p.Value.digest
+              kernel = $manifest.kernel_version
+            }
+          }
+          $rows | ConvertTo-Json -Depth 5 | Set-Content mirror-plan.json -Encoding UTF8
+          "计划推送 $($rows.Count) 个资产："
+          $rows | ForEach-Object { "  $($_.domain): $($_.asset)" }
+
+      - name: Upload to GitLab package registry
+        shell: pwsh
+        run: |
+          $plan = Get-Content mirror-plan.json -Raw | ConvertFrom-Json
+          $ok = 0; $skip = 0; $fail = 0
+          foreach ($item in $plan) {
+            $asset = $item.asset
+            $domain = $item.domain
+            $version = ($asset -split '-v')[1].Split('-')[0]
+            $url = "https://gitlab.com/api/v4/projects/$($env:GITLAB_PROJECT)/packages/generic/atelier-$domain/$version/$asset"
+
+            if ($env:DRY_RUN -eq 'true' -or -not $env:GITLAB_TOKEN) {
+              "  [dry] $domain -> $url"
+              $skip++
+              continue
+            }
+
+            $head = $null
+            try { $head = Invoke-WebRequest -Uri $url -Method Head -Headers @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN } -TimeoutSec 20 } catch { }
+            if ($head -and $head.StatusCode -eq 200) { "  [skip] 已存在: $asset"; $skip++; continue }
+
+            $local = Join-Path 'dl' $asset
+            New-Item -ItemType Directory -Force dl | Out-Null
+            if (-not (Test-Path $local)) {
+              $dl = "$env:GITEA_URL/Atelier/dist-free/releases/download/v$($item.kernel)/$asset"
+              Invoke-WebRequest -Uri $dl -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
+            }
+            try {
+              Invoke-RestMethod -Uri $url -Method Put -InFile $local -Headers @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN } -TimeoutSec 1800 | Out-Null
+              "  [ok] $asset"
+              $ok++
+            } catch {
+              "  [fail] $asset : $($_.Exception.Message)"
+              $fail++
+            }
+          }
+          "结果: 上传 $ok / 跳过 $skip / 失败 $fail"
+          if ($fail -gt 0) { throw "有 $fail 个资产推送失败" }
