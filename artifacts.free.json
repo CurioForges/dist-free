@@ -24,6 +24,13 @@
       "asset": "AtelierPipelines-v0.0.1-k0.0.1-s0.0.1-681ed15e6d4691681f48b809071ee2375730477c.zip",
       "source_sha": "681ed15e6d4691681f48b809071ee2375730477c",
       "digest": "sha256:dd4d1677c03ed935507b3622d65625279fa7b8159354850d467008e7100463ef"
+    },
+    "scheduler": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.1",
+      "asset": "AtelierScheduler-v0.0.1-k0.0.1-s0.0.1-74684153323917b9cc73b90bfd4e12482629f942.zip",
+      "source_sha": "74684153323917b9cc73b90bfd4e12482629f942",
+      "digest": "sha256:b94eb49f7b6e45b08d4ec5d237c22a7752a3a1dfebf70b75229546d584d432c4"
     }
   }
 }
