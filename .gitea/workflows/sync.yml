@@ -176,6 +176,17 @@ jobs:
           $accept = 'application/vnd.cnb.api+json'
           $auth = @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = $accept }
 
+          # --- 诊断：确认账号对目标仓库的权限 ---
+          foreach ($slug in 'Atelier-2026/DomainFree','atelier-2026/domainfree') {
+            try {
+              $info = Invoke-RestMethod -Uri "$env:CNB_API/$slug" -Headers $auth -TimeoutSec 30
+              $perm = if ($info -and $info.permission) { $info.permission } else { '(no permission field)' }
+              "  [diag] $slug -> ok, permission=$perm"
+            } catch {
+              "  [diag] $slug -> $($_.Exception.Message)"
+            }
+          }
+
           $manifest = Invoke-RestMethod -Uri "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json" -TimeoutSec 30
           $kernel = $manifest.kernel_version
           $tag = "v$kernel"
