@@ -31,6 +31,13 @@
       "asset": "AtelierScheduler-v0.0.4-k0.0.1-s0.0.1-4c927337a8a11c5f69ce2e5ccfa47b388bef9191.zip",
       "source_sha": "4c927337a8a11c5f69ce2e5ccfa47b388bef9191",
       "digest": "sha256:3ccf4ad1c6c6651b20b2ed4e712da45be8557a50f98fabe1169aac01c4ce25f1"
+    },
+    "web": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.1",
+      "asset": "AtelierWeb-v0.0.1-k0.0.1-s0.0.1-cccfcee0dc123a826b5e7049264bd2253a951f90.zip",
+      "source_sha": "cccfcee0dc123a826b5e7049264bd2253a951f90",
+      "digest": "sha256:cb2ab5794168e5902d0aa1ae638b82ee0a3641a029c50b721f3d528eb9b01c79"
     }
   }
 }
