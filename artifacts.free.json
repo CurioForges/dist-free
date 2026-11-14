@@ -17,6 +17,13 @@
       "asset": "AtelierVideoPlugin-v0.0.1-k0.0.1-s0.0.1-b52665c8ddb13905a11ee75b23b04ea8d8047e43.zip",
       "source_sha": "b52665c8ddb13905a11ee75b23b04ea8d8047e43",
       "digest": "sha256:9cd3e62c1bcb04e2541588571e4d53eefb2688eea641f6e6e4ac4b8968dcd6d4"
+    },
+    "pipelines": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.1",
+      "asset": "AtelierPipelines-v0.0.1-k0.0.1-s0.0.1-681ed15e6d4691681f48b809071ee2375730477c.zip",
+      "source_sha": "681ed15e6d4691681f48b809071ee2375730477c",
+      "digest": "sha256:dd4d1677c03ed935507b3622d65625279fa7b8159354850d467008e7100463ef"
     }
   }
 }
