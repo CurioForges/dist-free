@@ -206,6 +206,45 @@ jobs:
             $lb = @{ name = $l.name; url = $l.url; link_type = 'package' } | ConvertTo-Json -Compress
             try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($lb)) -TimeoutSec 60 | Out-Null; "  link: $($l.name)" } catch { "  link exists: $($l.name)" }
           }
+  # 常驻查重：GitLab generic package 的 PUT 是"加一行"，历史上同一个资产会堆成多行。
+  # 这里按 (版本, 文件名) 只保留最新一行，其余删掉。幂等，每轮都跑。
+  dedupe:
+    runs-on: linux-x64
+    timeout-minutes: 40
+    steps:
+      - name: Dedupe GitLab package files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:GITLAB_TOKEN) { "no gitlab token, skip"; exit 0 }
+          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
+          $proj = $env:GITLAB_PROJECT
+
+          $packages = @()
+          for ($page = 1; $page -le 10; $page++) {
+            $batch = @(); foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages?per_page=100&page=$page" -Headers $hdr -TimeoutSec 60)) { $batch += $x }
+            if (-not $batch.Count) { break }
+            $packages += $batch
+          }
+          "packages: $($packages.Count)"
+
+          $removed = 0
+          foreach ($pkg in $packages) {
+            $rows = @(); foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files?per_page=100" -Headers $hdr -TimeoutSec 60)) { $rows += $x }
+            if ($rows.Count -le 1) { continue }
+            foreach ($group in ($rows | Group-Object file_name)) {
+              if ($group.Count -le 1) { continue }
+              $keep = $group.Group | Sort-Object created_at -Descending | Select-Object -First 1
+              foreach ($old in ($group.Group | Where-Object { $_.id -ne $keep.id })) {
+                try {
+                  Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files/$($old.id)" -Method Delete -Headers $hdr -TimeoutSec 60 | Out-Null
+                  "  - $($pkg.name) $($pkg.version): dropped $($old.file_name) id=$($old.id)"
+                  $removed++
+                } catch { Write-Host "::warning::delete $($old.id) failed: $($_.Exception.Message)" }
+              }
+            }
+          }
+          "dedupe: removed $removed duplicate row(s)"
   mirror-cnb:
     runs-on: linux-x64
     timeout-minutes: 60
