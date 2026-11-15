@@ -2,13 +2,16 @@ name: Mirror free artifacts
 
 # 把 dist-free 的产物推送到外部镜像（GitLab / CNB）。
 # 只处理 free 产物；paid 永不外发。
-# 触发：清单变化或手动；家宽上传，只推 sha 变化的资产。
+# 触发：清单变化、手动、以及每 6 小时对账一次（防止某次漏推留下永久缺口；两个镜像都是幂等覆盖写）。
 
 on:
   push:
     paths:
       - 'artifacts.free.json'
   workflow_dispatch:
+  schedule:
+    # 每 6 小时对账一次（UTC）；镜像上传是幂等的
+    - cron: "0 */6 * * *"
 
 jobs:
   mirror:
@@ -245,4 +248,26 @@ jobs:
               if ($u.verify_url) { try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
               "  [ok] $($p.Name): $asset"
             } catch { "  [fail] $($p.Name): $($_.Exception.Message)" }
+          }
+
+          # 内核运行时 + SDK 与 GitLab 侧保持一致（装机器要它，不能只有 GitLab 有）
+          $kh = @{ Authorization = "token $($env:GITEA_TOKEN)" }
+          $krel = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/core-kernel/releases?limit=1" -Headers $kh -TimeoutSec 30
+          $ktag = $krel[0].tag_name
+          "kernel release: $ktag ($($krel[0].assets.Count) 个资产)"
+          foreach ($ka in $krel[0].assets) {
+            if ($ka.name -like '*.sha256') { continue }
+            $klocal = Join-Path 'dl' "k-$($ka.name)"
+            try {
+              if (-not (Test-Path $klocal)) {
+                Invoke-WebRequest -Uri $ka.browser_download_url -Headers $kh -OutFile $klocal -TimeoutSec 1800
+              }
+              $ksize = (Get-Item $klocal).Length
+              $kb = @{ asset_name = $ka.name; size = $ksize; overwrite = $true; ttl = 0 } | ConvertTo-Json -Compress
+              $ku = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/asset-upload-url" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($kb)) -TimeoutSec 60
+              $kput = Invoke-WebRequest -Uri $ku.upload_url -Method Put -InFile $klocal -TimeoutSec 1800 -UseBasicParsing
+              if ($kput.StatusCode -lt 200 -or $kput.StatusCode -ge 300) { throw "upload HTTP $($kput.StatusCode)" }
+              if ($ku.verify_url) { try { Invoke-RestMethod -Uri $ku.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
+              "  [ok] kernel: $($ka.name)"
+            } catch { "  [fail] kernel $($ka.name): $($_.Exception.Message)" }
           }
