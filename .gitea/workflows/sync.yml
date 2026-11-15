@@ -211,6 +211,9 @@ jobs:
   dedupe:
     runs-on: linux-x64
     timeout-minutes: 40
+    env:
+      GITLAB_TOKEN: ${{ secrets.ATELIER_GITLAB_TOKEN }}
+      GITLAB_PROJECT: AtelierAll%2FDomainFree
     steps:
       - name: Dedupe GitLab package files
         shell: pwsh
