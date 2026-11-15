@@ -116,6 +116,22 @@ jobs:
             } catch { "  link exists: $domain" }
           }
           "asset links added: $added"
+      # 清单也要同步过去：产物传了、清单没传的话，外部（启动器）仍然按旧 asset 取包。
+      - name: Update GitLab manifest
+        shell: pwsh
+        run: |
+          if (-not $env:GITLAB_TOKEN) { "skip: no gitlab token"; exit 0 }
+          $raw = Get-Content artifacts.free.json -Raw
+          $body = @{ branch = 'master'; content = $raw; commit_message = 'chore(manifest): sync from dist-free' } | ConvertTo-Json -Compress
+          $url = "https://gitlab.com/api/v4/projects/$($env:GITLAB_PROJECT)/repository/files/artifacts.free.json"
+          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
+          try {
+            Invoke-RestMethod -Uri $url -Method Put -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
+            "gitlab manifest updated (PUT)"
+          } catch {
+            Invoke-RestMethod -Uri $url -Method Post -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
+            "gitlab manifest created (POST)"
+          }
   mirror-kernel:
     runs-on: linux-x64
     timeout-minutes: 30
@@ -262,21 +278,4 @@ jobs:
               if ($u.verify_url) { try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
               "  [ok] $($p.Name): $asset"
             } catch { "  [fail] $($p.Name): $($_.Exception.Message)" }
-          }
-
-      # 清单也要同步过去：产物传了、清单没传的话，外部（启动器）仍然按旧 asset 取包。
-      - name: Update GitLab manifest
-        shell: pwsh
-        run: |
-          if (-not $env:GITLAB_TOKEN) { "skip: no gitlab token"; exit 0 }
-          $raw = Get-Content artifacts.free.json -Raw
-          $body = @{ branch = 'master'; content = $raw; commit_message = 'chore(manifest): sync from dist-free' } | ConvertTo-Json -Compress
-          $url = "https://gitlab.com/api/v4/projects/$($env:GITLAB_PROJECT)/repository/files/artifacts.free.json"
-          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
-          try {
-            Invoke-RestMethod -Uri $url -Method Put -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
-            "gitlab manifest updated (PUT)"
-          } catch {
-            Invoke-RestMethod -Uri $url -Method Post -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
-            "gitlab manifest created (POST)"
           }
