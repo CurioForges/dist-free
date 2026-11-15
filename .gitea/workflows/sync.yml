@@ -170,6 +170,10 @@ jobs:
 
           New-Item -ItemType Directory -Force dl | Out-Null
           $links = @()
+          # GitLab generic package 的 PUT 是"加一行"不是"改一行"，重复跑会把同一份资产堆成多行。
+          # 所以每条资产先查出同名行、删掉旧行再传（内核包曾因此堆到 15 行 / 5 个名字）。
+          $pk = @(); foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages?package_name=atelier-kernel&per_page=100" -Headers $hdr -TimeoutSec 60)) { $pk += $x }
+          $pkg = $pk | Where-Object { $_.version -eq $ver } | Select-Object -First 1
           foreach ($a in $rel[0].assets) {
             if ($a.name -like '*.sha256') { continue }
             $local = Join-Path 'dl' $a.name
@@ -178,6 +182,17 @@ jobs:
             }
             $pkgUrl = "https://gitlab.com/api/v4/projects/$proj/packages/generic/atelier-kernel/$ver/$($a.name)"
             try {
+              if ($pkg) {
+                $rows = @()
+                foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files?per_page=100" -Headers $hdr -TimeoutSec 60)) { $rows += $x }
+                $sha = (Get-FileHash $local -Algorithm SHA256).Hash.ToLower()
+                $mine = @($rows | Where-Object { $_.file_name -eq $a.name })
+                if ($mine.Count -eq 1 -and $mine[0].file_sha256 -eq $sha) { "  [skip] $($a.name)"; $links += [pscustomobject]@{ name = $a.name; url = "https://gitlab.com/$(($proj -replace '%2F','/'))/-/packages/generic/atelier-kernel/$ver/$($a.name)" }; continue }
+                foreach ($row in $mine) {
+                  Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files/$($row.id)" -Method Delete -Headers $hdr -TimeoutSec 60 | Out-Null
+                  "  - stale $($a.name) row $($row.id)"
+                }
+              }
               Invoke-RestMethod -Uri $pkgUrl -Method Put -InFile $local -Headers $hdr -TimeoutSec 600 | Out-Null
               "  [ok] $($a.name)"
             } catch { "  [fail] $($a.name): $($_.Exception.Message)" }
