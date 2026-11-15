@@ -122,7 +122,9 @@ jobs:
         shell: pwsh
         run: |
           if (-not $env:GITLAB_TOKEN) { "skip: no gitlab token"; exit 0 }
-          $raw = Get-Content artifacts.free.json -Raw
+          # 这个 job 跑在 linux 且不 checkout 仓库：清单同样走 API 取（与其它步骤一致）。
+          $mfUrl = "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json"
+          $raw = (Invoke-WebRequest -Uri $mfUrl -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -TimeoutSec 30).Content
           $body = @{ branch = 'master'; content = $raw; commit_message = 'chore(manifest): sync from dist-free' } | ConvertTo-Json -Compress
           $url = "https://gitlab.com/api/v4/projects/$($env:GITLAB_PROJECT)/repository/files/artifacts.free.json"
           $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
