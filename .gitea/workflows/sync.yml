@@ -285,8 +285,9 @@ jobs:
             $b = @{ asset_name = $asset; size = $size; overwrite = $true; ttl = 0 } | ConvertTo-Json -Compress
             try {
               $u = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/asset-upload-url" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 60
-              & curl.exe -sS -X PUT -T $local "$($u.upload_url)" | Out-Null
-              if ($LASTEXITCODE -ne 0) { throw "upload failed ($LASTEXITCODE)" }
+              # 这个 job 跑在 linux 上（pwsh），没有 curl.exe：用 Invoke-WebRequest 走 PUT 上传。
+              $put = Invoke-WebRequest -Uri $u.upload_url -Method Put -InFile $local -TimeoutSec 1800 -UseBasicParsing
+              if ($put.StatusCode -lt 200 -or $put.StatusCode -ge 300) { throw "upload HTTP $($put.StatusCode)" }
               if ($u.verify_url) { try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
               "  [ok] $($p.Name): $asset"
             } catch { "  [fail] $($p.Name): $($_.Exception.Message)" }
