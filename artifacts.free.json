@@ -11,13 +11,6 @@
       "source_sha": "27887c1ef6412acd65967b43a926dad32b1c5091",
       "digest": "sha256:622e63c7b4ea1be8c5ebb10e6323b41bdb41af149af0c42c0baf1e78ce49f8fd"
     },
-    "pipelines": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.1",
-      "asset": "AtelierPipelines-v0.0.7-k0.0.1-s0.0.1-121a6f496e2264faa771986840b8983ea766d94f.zip",
-      "source_sha": "121a6f496e2264faa771986840b8983ea766d94f",
-      "digest": "sha256:a60d62f01b6e049cc85db80b50a75debc65ff8cf6ae7bb496c273c701bdb9e29"
-    },
     "scheduler": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.1",
@@ -38,6 +31,13 @@
       "asset": "AtelierVideoPlugin-v0.0.3-k0.0.1-s0.0.1-537bca5ad62acb15ddeffc23411cac0a0f0df3c1.zip",
       "source_sha": "537bca5ad62acb15ddeffc23411cac0a0f0df3c1",
       "digest": "sha256:27fe5792abf7afd21e80a2d609def603746e16cd226ae0e3266e8bd69e900995"
+    },
+    "pipelines": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.1",
+      "asset": "AtelierPipelines-v0.0.8-k0.0.1-s0.0.1-d066c2e9bc24d1a2588c03d3534c08ea51ac0030.zip",
+      "source_sha": "d066c2e9bc24d1a2588c03d3534c08ea51ac0030",
+      "digest": "sha256:8de16dd75559d8f4db17ce318ea7478763c85630aff7c7c22c104e441013fe2d"
     }
   }
 }
