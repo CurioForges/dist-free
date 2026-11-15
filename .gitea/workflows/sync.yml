@@ -117,6 +117,7 @@ jobs:
           }
           "asset links added: $added"
       # 清单也要同步过去：产物传了、清单没传的话，外部（启动器）仍然按旧 asset 取包。
+      # 失败只告警不中断：清单落后不影响产物可用性，卡住整条镜像反而更糟。
       - name: Update GitLab manifest
         shell: pwsh
         run: |
@@ -125,13 +126,22 @@ jobs:
           $body = @{ branch = 'master'; content = $raw; commit_message = 'chore(manifest): sync from dist-free' } | ConvertTo-Json -Compress
           $url = "https://gitlab.com/api/v4/projects/$($env:GITLAB_PROJECT)/repository/files/artifacts.free.json"
           $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
-          try {
-            Invoke-RestMethod -Uri $url -Method Put -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
-            "gitlab manifest updated (PUT)"
-          } catch {
-            Invoke-RestMethod -Uri $url -Method Post -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
-            "gitlab manifest created (POST)"
+          $ok = $false
+          foreach ($method in 'Put','Post') {
+            try {
+              Invoke-RestMethod -Uri $url -Method $method -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
+              "gitlab manifest updated via $method"
+              $ok = $true
+              break
+            } catch {
+              $resp = $_.Exception.Response
+              $code = if ($resp) { $resp.StatusCode.value__ } else { '?' }
+              $detail = ''
+              if ($resp) { try { $sr = New-Object System.IO.StreamReader($resp.GetResponseStream()); $detail = $sr.ReadToEnd() } catch { } }
+              "  $method failed: HTTP $code $detail"
+            }
           }
+          if (-not $ok) { "WARN: gitlab manifest NOT updated"; exit 0 }
   mirror-kernel:
     runs-on: linux-x64
     timeout-minutes: 30
