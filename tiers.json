@@ -1,8 +1,21 @@
 {
-  "schema": 1,
-  "note": "域分级：free 直接公开下载，paid 需授权才能获取",
+  "schema": 2,
+  "note": "构建单元分级：free 直接公开下载，paid 需授权才能获取。free/paid 是字符串数组，收集器按它分流，不要改成对象。",
+  "meaning": {
+    "domain": "有独立进程，内核按 domain_id 监管；产物解包后落在安装根下（如 atelier-engines-host/）",
+    "pipeline": "无独立进程，编译成管线插件由 pipelines 域加载；产物解包后落在 pipeline-plugins/ 下"
+  },
   "free": ["web", "scheduler", "engines", "pipelines", "video"],
   "paid": ["publishers", "daemons"],
+  "kinds": {
+    "web": "domain",
+    "scheduler": "domain",
+    "engines": "domain",
+    "pipelines": "domain",
+    "video": "pipeline",
+    "publishers": "domain",
+    "daemons": "domain"
+  },
   "removed": ["media"],
   "license": "paid 域的用户授权信息保存在 dist-paid"
 }
