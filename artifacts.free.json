@@ -4,13 +4,6 @@
   "kernel_version": "0.0.1",
   "sdk_version": "0.0.1",
   "artifacts": {
-    "engines": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.1",
-      "asset": "AtelierEngines-v0.0.6-k0.0.1-s0.0.1-7663fe55ffaa09fed7a13fe457a92de41ea1535b.zip",
-      "source_sha": "7663fe55ffaa09fed7a13fe457a92de41ea1535b",
-      "digest": "sha256:dbc20817a9fe5918d41c3b26e40058c5970f80d90c5abcf3eecd343846c45c7b"
-    },
     "video": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.1",
@@ -38,6 +31,13 @@
       "asset": "AtelierPipelines-v0.0.5-k0.0.1-s0.0.1-e9eb24f4e00e549ba9a0a498457d22d4da4084ab.zip",
       "source_sha": "e9eb24f4e00e549ba9a0a498457d22d4da4084ab",
       "digest": "sha256:4a387faaff6ab66b7a39a0a17469a0d673d3337f6884bf40b8e5acfba414caf5"
+    },
+    "engines": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.1",
+      "asset": "AtelierEngines-v0.0.7-k0.0.1-s0.0.1-cd982f8fcf61bed5b9eb0c82dc96851ab580b46f.zip",
+      "source_sha": "cd982f8fcf61bed5b9eb0c82dc96851ab580b46f",
+      "digest": "sha256:be4df5724d099c892ec305381ec55fee9731106a2b2a046600060e7cef9789fb"
     }
   }
 }
