@@ -25,19 +25,19 @@
       "source_sha": "ae856ac99fc28597292e108403f6efd40cbe419e",
       "digest": "sha256:49e38e2cf17768800c82e83cc02da6e51151b7fca6d68a220eeb4c0553949b68"
     },
-    "scheduler": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.1",
-      "asset": "AtelierScheduler-v0.0.4-k0.0.1-s0.0.1-4c927337a8a11c5f69ce2e5ccfa47b388bef9191.zip",
-      "source_sha": "4c927337a8a11c5f69ce2e5ccfa47b388bef9191",
-      "digest": "sha256:3ccf4ad1c6c6651b20b2ed4e712da45be8557a50f98fabe1169aac01c4ce25f1"
-    },
     "web": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.1",
       "asset": "AtelierWeb-v0.0.2-k0.0.1-s0.0.1-27887c1ef6412acd65967b43a926dad32b1c5091.zip",
       "source_sha": "27887c1ef6412acd65967b43a926dad32b1c5091",
       "digest": "sha256:622e63c7b4ea1be8c5ebb10e6323b41bdb41af149af0c42c0baf1e78ce49f8fd"
+    },
+    "scheduler": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.1",
+      "asset": "AtelierScheduler-v0.0.5-k0.0.1-s0.0.1-b4cce01b7ce2ac4030e3c45e75c2905238c54b51.zip",
+      "source_sha": "b4cce01b7ce2ac4030e3c45e75c2905238c54b51",
+      "digest": "sha256:751df4f64d33719a7686c41c06ceb4aa412be065dd17561020a0e74b33be151d"
     }
   }
 }
