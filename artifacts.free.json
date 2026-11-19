@@ -25,19 +25,19 @@
       "source_sha": "fff281e95145b43a055989919240ad9e785e80de",
       "digest": "sha256:af8127f49da74efb7baad041baf29510987513572fb075b78611058b7c585add"
     },
-    "web": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.3",
-      "asset": "AtelierWeb-v0.0.5-k0.0.3-s0.0.3-765bffd4534c0bbf089279277509588eba5a2479.zip",
-      "source_sha": "765bffd4534c0bbf089279277509588eba5a2479",
-      "digest": "sha256:d9c18aa3d9851eea4e36594a3d2c6b9adfcaa91c18a20fabf062ce735f4c3eb7"
-    },
     "video": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.3",
       "asset": "AtelierVideoPlugin-v0.0.6-k0.0.3-s0.0.3-700b56cf80648429d00447e0429de77ca2e291f0.zip",
       "source_sha": "700b56cf80648429d00447e0429de77ca2e291f0",
       "digest": "sha256:3c0a3f7b1a94931180a868964f60888071c1d2849e88057566f7264fe0e1b605"
+    },
+    "web": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.3",
+      "asset": "AtelierWeb-v0.0.6-k0.0.3-s0.0.3-d2978b56ffd4d464bec80fd185facc381bbf92e4.zip",
+      "source_sha": "d2978b56ffd4d464bec80fd185facc381bbf92e4",
+      "digest": "sha256:f30aeef4cf27640c62958a2c59562c607f9b2a454dce03328bbc9ecfd8d9bee1"
     }
   }
 }
