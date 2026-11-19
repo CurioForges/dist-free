@@ -35,9 +35,9 @@
     "web": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.3",
-      "asset": "AtelierWeb-v0.0.8-k0.0.3-s0.0.3-31612a8be66d1dd69dc819ea95a2d9c9c2562302.zip",
-      "source_sha": "31612a8be66d1dd69dc819ea95a2d9c9c2562302",
-      "digest": "sha256:79e533018d8737a7af896aa9e254533e26a60d3ac2eb775b914aed68133a88db"
+      "asset": "AtelierWeb-v0.0.9-k0.0.3-s0.0.3-725158ba2a1d39403ce5c58da36021787e707cc5.zip",
+      "source_sha": "725158ba2a1d39403ce5c58da36021787e707cc5",
+      "digest": "sha256:84bef3fd07337c97b396b5bd7a85e7b89f069b36f42959a97de276ca30669533"
     }
   }
 }
