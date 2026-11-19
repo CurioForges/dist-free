@@ -163,7 +163,8 @@ jobs:
           $hit = $list | Where-Object { $_.tag_name -eq $tag } | Select-Object -First 1
           if ($hit) { $relId = $hit.id; "[cnb] 复用 release $tag ($relId)" }
           else {
-            $body = @{ tag_name = $tag; name = "Atelier $tag"; description = "Domain artifacts and kernel runtime for $tag" } | ConvertTo-Json -Compress
+            # CNB 只给 tag_name 会 400：它要一个 target_commitish 才知道从哪儿起（tag 本身得先在仓里存在）。
+            $body = @{ tag_name = $tag; target_commitish = 'master'; name = "Atelier $tag"; description = "Domain artifacts and kernel runtime for $tag" } | ConvertTo-Json -Compress
             $r = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
             $relId = $r.id
             "[cnb] 新建 release $tag ($relId)"
