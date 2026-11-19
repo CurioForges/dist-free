@@ -35,9 +35,9 @@
     "video": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.3",
-      "asset": "AtelierVideoPlugin-v0.0.6-k0.0.3-s0.0.3-578e7f65ceba31c3a65e4a6fcf5f388f1b4bb790.zip",
-      "source_sha": "578e7f65ceba31c3a65e4a6fcf5f388f1b4bb790",
-      "digest": "sha256:7681917888f18faac7d946db34b91b1d5ed58666e9c52b6f58409a2769390d90"
+      "asset": "AtelierVideoPlugin-v0.0.6-k0.0.3-s0.0.3-700b56cf80648429d00447e0429de77ca2e291f0.zip",
+      "source_sha": "700b56cf80648429d00447e0429de77ca2e291f0",
+      "digest": "sha256:3c0a3f7b1a94931180a868964f60888071c1d2849e88057566f7264fe0e1b605"
     }
   }
 }
