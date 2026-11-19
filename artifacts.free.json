@@ -11,13 +11,6 @@
       "source_sha": "b63b4cf79ed9fb1798ea9341404fb29028d993db",
       "digest": "sha256:5898928e449e0f9bd6c30d48a48bab3a972e8f0afa071882de4527f9ae275e31"
     },
-    "scheduler": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.2",
-      "asset": "AtelierScheduler-v0.0.9-k0.0.2-s0.0.2-2c2b54cb01b78e46bc082424fb9e5686ced47d61.zip",
-      "source_sha": "2c2b54cb01b78e46bc082424fb9e5686ced47d61",
-      "digest": "sha256:9a27c56440cd91ea697cf1cb04689e9a0aa7e7fbd75056a8bbfdfde3ecbe1b28"
-    },
     "video": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.2",
@@ -38,6 +31,13 @@
       "asset": "AtelierEngines-v0.0.19-k0.0.3-s0.0.3-5b6871c674e1d2d336abb084a7a9fecd51e7b3eb.zip",
       "source_sha": "5b6871c674e1d2d336abb084a7a9fecd51e7b3eb",
       "digest": "sha256:0384e08158c65e3d97de4f2cd45547015e07de48c21e6dc5751617ee58245cfa"
+    },
+    "scheduler": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.3",
+      "asset": "AtelierScheduler-v0.0.10-k0.0.3-s0.0.3-fff281e95145b43a055989919240ad9e785e80de.zip",
+      "source_sha": "fff281e95145b43a055989919240ad9e785e80de",
+      "digest": "sha256:af8127f49da74efb7baad041baf29510987513572fb075b78611058b7c585add"
     }
   }
 }
