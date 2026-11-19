@@ -120,11 +120,9 @@ jobs:
           catch { "[gitlab] release $tag 已存在" }
 
           # 对账链接：先删掉不在本次清单里的，再补缺的。
-          $existing = @(); for ($page = 1; $page -le 5; $page++) {
-            $batch = @(); try { $batch = @(Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links?per_page=100&page=$page" -Headers $hdr -TimeoutSec 60) } catch { break }
-            if (-not $batch.Count) { break }
-            $existing += $batch
-          }
+          # 链接直接取自 release 对象：单独的分页接口多一次可失败的往返，读不到时还会静默变成"没有链接"。
+          $release = Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag" -Headers $hdr -TimeoutSec 60
+          $existing = @($release.assets.links)
           $names = @($wanted | ForEach-Object { $_.name })
           $dropped = 0
           foreach ($l in $existing) {
