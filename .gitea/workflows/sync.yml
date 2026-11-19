@@ -1,17 +1,22 @@
 name: Mirror free artifacts
 
-# 把 dist-free 的产物推送到外部镜像（GitLab / CNB）。
-# 只处理 free 产物；paid 永不外发。
-# 触发：清单变化、手动、以及每 6 小时对账一次（防止某次漏推留下永久缺口；两个镜像都是幂等覆盖写）。
+# 镜像仓只做一件事：让 GitLab / CNB 上**同名版本**的产物与 Gitea 一比一相同。
+# 真相来源是 Gitea 的 release 本身——dist-free 装域产物，core-kernel 装内核运行时与 SDK，
+# 两边同一个 tag。不读清单、不做版本校验，按 tag 归拢，只同步最新的那个。
+#
+# 触发只是"该看一眼了"的信号；真正的判断在脚本里：拉 Gitea 的 release，照着它铺。
 
 on:
   push:
     paths:
-      - 'artifacts.free.json'
+      - 'artifacts.free.json'     # 一次收集结束
   workflow_dispatch:
   schedule:
-    # 每 6 小时对账一次（UTC）；镜像上传是幂等的
-    - cron: "0 */6 * * *"
+    - cron: "0 */6 * * *"         # 兜底对账；上传是幂等的
+
+concurrency:
+  group: mirror-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   mirror:
@@ -22,309 +27,169 @@ jobs:
       GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
       GITLAB_TOKEN: ${{ secrets.ATELIER_GITLAB_TOKEN }}
       GITLAB_PROJECT: AtelierAll%2FDomainFree
-      DRY_RUN: ${{ env.DRY_RUN_DEFAULT }}
+      CNB_TOKEN: ${{ secrets.ATELIER_CNB_TOKEN }}
+      CNB_API: https://api.cnb.cool
+      CNB_REPO: Atelier-2026/DomainFree
     steps:
-      - name: Check credentials
-        id: creds
-        shell: pwsh
-        run: |
-          $hasGitlab = -not [string]::IsNullOrWhiteSpace($env:GITLAB_TOKEN)
-          "has_gitlab=$hasGitlab" >> $env:GITHUB_OUTPUT
-          if (-not $hasGitlab) { "::warning::GITLAB_TOKEN 未配置，仅做本地校验（dry run）" }
-
-      - name: Read manifest
-        shell: pwsh
-        run: |
-          $url = "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json"
-          $manifest = Invoke-RestMethod -Uri $url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -TimeoutSec 30
-          $rows = @()
-          foreach ($p in $manifest.artifacts.PSObject.Properties) {
-            $rows += [pscustomobject]@{
-              domain = $p.Name
-              asset  = $p.Value.asset
-              digest = $p.Value.digest
-              kernel = $manifest.kernel_version
-            }
-          }
-          $rows | ConvertTo-Json -Depth 5 | Set-Content mirror-plan.json -Encoding UTF8
-          "计划推送 $($rows.Count) 个资产："
-          $rows | ForEach-Object { "  $($_.domain): $($_.asset)" }
-
-      - name: Upload to GitLab package registry
-        shell: pwsh
-        run: |
-          $plan = Get-Content mirror-plan.json -Raw | ConvertFrom-Json
-          $ok = 0; $skip = 0; $fail = 0
-          foreach ($item in $plan) {
-            $asset = $item.asset
-            $domain = $item.domain
-            $version = ($asset -split '-v')[1].Split('-')[0]
-            $url = "https://gitlab.com/api/v4/projects/$($env:GITLAB_PROJECT)/packages/generic/atelier-$domain/$version/$asset"
-
-            if ($env:DRY_RUN -eq 'true' -or -not $env:GITLAB_TOKEN) {
-              "  [dry] $domain -> $url"
-              $skip++
-              continue
-            }
-
-            $head = $null
-            try { $head = Invoke-WebRequest -Uri $url -Method Head -Headers @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN } -TimeoutSec 20 } catch { }
-            if ($head -and $head.StatusCode -eq 200) { "  [skip] 已存在: $asset"; $skip++; continue }
-
-            $local = Join-Path 'dl' $asset
-            New-Item -ItemType Directory -Force dl | Out-Null
-            if (-not (Test-Path $local)) {
-              $dl = "$env:GITEA_URL/Atelier/dist-free/releases/download/v$($item.kernel)/$asset"
-              Invoke-WebRequest -Uri $dl -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
-            }
-            try {
-              Invoke-RestMethod -Uri $url -Method Put -InFile $local -Headers @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN } -TimeoutSec 1800 | Out-Null
-              "  [ok] $asset"
-              $ok++
-            } catch {
-              "  [fail] $asset : $($_.Exception.Message)"
-              $fail++
-            }
-          }
-          "结果: 上传 $ok / 跳过 $skip / 失败 $fail"
-          if ($fail -gt 0) { throw "有 $fail 个资产推送失败" }
-      - name: Create GitLab releases with asset links
-        shell: pwsh
-        run: |
-          if (-not $env:GITLAB_TOKEN) { "no token, skip release step"; exit 0 }
-          $plan = Get-Content mirror-plan.json -Raw | ConvertFrom-Json
-          $tag = "v$($plan[0].kernel)"
-          $proj = $env:GITLAB_PROJECT
-          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
-
-          # 1) 建 release（已存在则忽略）
-          $body = @{ tag_name = $tag; name = "Atelier $tag"; description = "Collected domain artifacts for kernel $($plan[0].kernel)"; ref = 'master' } | ConvertTo-Json -Compress
-          try {
-            Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60 | Out-Null
-            "release $tag created"
-          } catch { "release $tag exists or failed: $($_.Exception.Message)" }
-
-          # 2) 每个域一个 asset link
-          $added = 0
-          foreach ($item in $plan) {
-            $asset = $item.asset
-            $domain = $item.domain
-            $ver = ($asset -split '-v')[1].Split('-')[0]
-            $pkgUrl = "https://gitlab.com/$($proj.Replace('%2F','/'))/-/packages/generic/atelier-$domain/$ver/$asset"
-            $linkBody = @{ name = $asset; url = $pkgUrl; link_type = 'package' } | ConvertTo-Json -Compress
-            try {
-              Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($linkBody)) -TimeoutSec 60 | Out-Null
-              "  link: $domain -> $asset"
-              $added++
-            } catch { "  link exists: $domain" }
-          }
-          "asset links added: $added"
-      # 清单也要同步过去：产物传了、清单没传的话，外部（启动器）仍然按旧 asset 取包。
-      # 失败只告警不中断：清单落后不影响产物可用性，卡住整条镜像反而更糟。
-      - name: Update GitLab manifest
-        shell: pwsh
-        run: |
-          if (-not $env:GITLAB_TOKEN) { "skip: no gitlab token"; exit 0 }
-          # 这个 job 跑在 linux 且不 checkout 仓库：清单同样走 API 取（与其它步骤一致）。
-          $mfUrl = "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json"
-          $raw = (Invoke-WebRequest -Uri $mfUrl -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -TimeoutSec 30).Content
-          $body = @{ branch = 'master'; content = $raw; commit_message = 'chore(manifest): sync from dist-free' } | ConvertTo-Json -Compress
-          $url = "https://gitlab.com/api/v4/projects/$($env:GITLAB_PROJECT)/repository/files/artifacts.free.json"
-          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
-          $ok = $false
-          foreach ($method in 'Put','Post') {
-            try {
-              Invoke-RestMethod -Uri $url -Method $method -Headers $hdr -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
-              "gitlab manifest updated via $method"
-              $ok = $true
-              break
-            } catch {
-              $resp = $_.Exception.Response
-              $code = if ($resp) { $resp.StatusCode.value__ } else { '?' }
-              $detail = ''
-              if ($resp) { try { $sr = New-Object System.IO.StreamReader($resp.GetResponseStream()); $detail = $sr.ReadToEnd() } catch { } }
-              "  $method failed: HTTP $code $detail"
-            }
-          }
-          if (-not $ok) { "WARN: gitlab manifest NOT updated"; exit 0 }
-  mirror-kernel:
-    runs-on: linux-x64
-    timeout-minutes: 30
-    env:
-      GITEA_URL: https://atelier.hurcaguari.top
-      GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
-      GITLAB_TOKEN: ${{ secrets.ATELIER_GITLAB_TOKEN }}
-      KERNEL_PROJECT: AtelierAll%2FKernel
-    steps:
-      - name: Mirror kernel runtime and SDK
-        shell: pwsh
-        run: |
-          if (-not $env:GITLAB_TOKEN) { "no gitlab token, skip"; exit 0 }
-          $h = @{ Authorization = "token $($env:GITEA_TOKEN)" }
-          $rel = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/core-kernel/releases?limit=1" -Headers $h -TimeoutSec 30
-          $tag = $rel[0].tag_name
-          $ver = $tag.TrimStart('v')
-          $proj = $env:KERNEL_PROJECT
-          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
-          "kernel release: $tag ($($rel[0].assets.Count) assets)"
-
-          New-Item -ItemType Directory -Force dl | Out-Null
-          $links = @()
-          # GitLab generic package 的 PUT 是"加一行"不是"改一行"，重复跑会把同一份资产堆成多行。
-          # 所以每条资产先查出同名行、删掉旧行再传（内核包曾因此堆到 15 行 / 5 个名字）。
-          $pk = @(); foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages?package_name=atelier-kernel&per_page=100" -Headers $hdr -TimeoutSec 60)) { $pk += $x }
-          $pkg = $pk | Where-Object { $_.version -eq $ver } | Select-Object -First 1
-          foreach ($a in $rel[0].assets) {
-            if ($a.name -like '*.sha256') { continue }
-            $local = Join-Path 'dl' $a.name
-            if (-not (Test-Path $local)) {
-              Invoke-WebRequest -Uri $a.browser_download_url -Headers $h -OutFile $local -TimeoutSec 600
-            }
-            $pkgUrl = "https://gitlab.com/api/v4/projects/$proj/packages/generic/atelier-kernel/$ver/$($a.name)"
-            try {
-              if ($pkg) {
-                $rows = @()
-                foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files?per_page=100" -Headers $hdr -TimeoutSec 60)) { $rows += $x }
-                $sha = (Get-FileHash $local -Algorithm SHA256).Hash.ToLower()
-                $mine = @($rows | Where-Object { $_.file_name -eq $a.name })
-                if ($mine.Count -eq 1 -and $mine[0].file_sha256 -eq $sha) { "  [skip] $($a.name)"; $links += [pscustomobject]@{ name = $a.name; url = "https://gitlab.com/$(($proj -replace '%2F','/'))/-/packages/generic/atelier-kernel/$ver/$($a.name)" }; continue }
-                foreach ($row in $mine) {
-                  Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files/$($row.id)" -Method Delete -Headers $hdr -TimeoutSec 60 | Out-Null
-                  "  - stale $($a.name) row $($row.id)"
-                }
-              }
-              Invoke-RestMethod -Uri $pkgUrl -Method Put -InFile $local -Headers $hdr -TimeoutSec 600 | Out-Null
-              "  [ok] $($a.name)"
-            } catch { "  [fail] $($a.name): $($_.Exception.Message)" }
-            $links += [pscustomobject]@{ name = $a.name; url = "https://gitlab.com/$(($proj -replace '%2F','/'))/-/packages/generic/atelier-kernel/$ver/$($a.name)" }
-          }
-
-          $body = @{ tag_name = $tag; name = "Atelier Kernel $tag"; description = "Kernel runtime and SDKs for $ver"; ref = 'master' } | ConvertTo-Json -Compress
-          try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60 | Out-Null; "release $tag created" } catch { "release $tag exists" }
-
-          foreach ($l in $links) {
-            $lb = @{ name = $l.name; url = $l.url; link_type = 'package' } | ConvertTo-Json -Compress
-            try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($lb)) -TimeoutSec 60 | Out-Null; "  link: $($l.name)" } catch { "  link exists: $($l.name)" }
-          }
-  # 常驻查重：GitLab generic package 的 PUT 是"加一行"，历史上同一个资产会堆成多行。
-  # 这里按 (版本, 文件名) 只保留最新一行，其余删掉。幂等，每轮都跑。
-  dedupe:
-    runs-on: linux-x64
-    timeout-minutes: 40
-    env:
-      GITLAB_TOKEN: ${{ secrets.ATELIER_GITLAB_TOKEN }}
-      GITLAB_PROJECT: AtelierAll%2FDomainFree
-    steps:
-      - name: Dedupe GitLab package files
+      # 拉 Gitea 的最新版本：tag + 该 tag 下的全部资产。
+      - name: Plan from Gitea
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if (-not $env:GITLAB_TOKEN) { "no gitlab token, skip"; exit 0 }
-          $hdr = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
-          $proj = $env:GITLAB_PROJECT
+          $h = @{ Authorization = "token $($env:GITEA_TOKEN)" }
 
-          $packages = @()
-          for ($page = 1; $page -le 10; $page++) {
-            $batch = @(); foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages?per_page=100&page=$page" -Headers $hdr -TimeoutSec 60)) { $batch += $x }
-            if (-not $batch.Count) { break }
-            $packages += $batch
+          # 版本以域产物仓为准：内核先发、域后编，域产物仓的 tag 才是"这一版齐了"。
+          $list = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/dist-free/releases?limit=1" -Headers $h -TimeoutSec 30
+          $free = @($list)[0]
+          if (-not $free) { throw 'dist-free 没有任何 release，无处可镜像' }
+          $tag = $free.tag_name
+          $ver = $tag.TrimStart('v')
+          "[plan] 域产物 $tag：$((@($free.assets)).Count) 个资产"
+
+          $assets = @()
+          foreach ($a in $free.assets) {
+            $assets += [pscustomobject]@{ name = $a.name; url = $a.browser_download_url; group = 'domain' }
           }
-          "packages: $($packages.Count)"
-
-          $removed = 0
-          foreach ($pkg in $packages) {
-            $rows = @(); foreach ($x in (Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files?per_page=100" -Headers $hdr -TimeoutSec 60)) { $rows += $x }
-            if ($rows.Count -le 1) { continue }
-            foreach ($group in ($rows | Group-Object file_name)) {
-              if ($group.Count -le 1) { continue }
-              $keep = $group.Group | Sort-Object created_at -Descending | Select-Object -First 1
-              foreach ($old in ($group.Group | Where-Object { $_.id -ne $keep.id })) {
-                try {
-                  Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/packages/$($pkg.id)/package_files/$($old.id)" -Method Delete -Headers $hdr -TimeoutSec 60 | Out-Null
-                  "  - $($pkg.name) $($pkg.version): dropped $($old.file_name) id=$($old.id)"
-                  $removed++
-                } catch { Write-Host "::warning::delete $($old.id) failed: $($_.Exception.Message)" }
-              }
+          # 内核运行时与 SDK：同名 tag；还没发就只镜像域产物。
+          try {
+            $k = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/core-kernel/releases/tags/$tag" -Headers $h -TimeoutSec 30
+            foreach ($a in $k.assets) {
+              $assets += [pscustomobject]@{ name = $a.name; url = $a.browser_download_url; group = 'kernel' }
             }
+            "[plan] 内核 $tag：$((@($k.assets)).Count) 个资产"
+          } catch {
+            "[plan] 内核 $tag 还没有 release，先只镜像域产物"
           }
-          "dedupe: removed $removed duplicate row(s)"
-  mirror-cnb:
-    runs-on: linux-x64
-    timeout-minutes: 60
-    env:
-      GITEA_URL: https://atelier.hurcaguari.top
-      GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
-      CNB_TOKEN: ${{ secrets.ATELIER_CNB_TOKEN }}
-      CNB_API: https://api.cnb.cool
-    steps:
-      - name: Mirror free artifacts to CNB
+
+          @{ tag = $tag; version = $ver; assets = $assets } | ConvertTo-Json -Depth 5 | Set-Content plan.json -Encoding UTF8
+          $assets | ForEach-Object { "  [$($_.group)] $($_.name)" }
+
+      # GitLab：包仓库按"域 + 域版本"存放，release 的链接要与 Gitea 完全一致（多的删、缺的补）。
+      - name: Mirror to GitLab
         shell: pwsh
         run: |
-          if (-not $env:CNB_TOKEN) { "no cnb token, skip"; exit 0 }
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:GITLAB_TOKEN) { "[gitlab] 没有 token，跳过"; exit 0 }
+
+          $plan = Get-Content plan.json -Raw | ConvertFrom-Json
+          $tag  = $plan.tag
+          $proj = $env:GITLAB_PROJECT
+          $slug = $proj -replace '%2F', '/'
+          $hdr  = @{ 'PRIVATE-TOKEN' = $env:GITLAB_TOKEN }
+
+          # 资产名 -> 包名/包版本。域包按令牌版本，内核包按内核版本。
+          function Resolve-Target([string]$name, [string]$fallback) {
+            if ($name -match '^Atelier([A-Za-z]+)-v([0-9.]+)-k[0-9.]+') {
+              $dom = $Matches[1].ToLower()
+              if ($dom -eq 'videoplugin') { $dom = 'video' }
+              return @{ package = "atelier-$dom"; version = $Matches[2] }
+            }
+            return @{ package = 'atelier-kernel'; version = $fallback }
+          }
+
+          $wanted = @()
+          $ok = 0; $skip = 0; $fail = 0
+          foreach ($a in $plan.assets) {
+            $t = Resolve-Target $a.name $plan.version
+            $pkgUrl = "https://gitlab.com/api/v4/projects/$proj/packages/generic/$($t.package)/$($t.version)/$($a.name)"
+            $wanted += [pscustomobject]@{ name = $a.name; url = "https://gitlab.com/$slug/-/packages/generic/$($t.package)/$($t.version)/$($a.name)" }
+
+            $exists = $false
+            try { $head = Invoke-WebRequest -Uri $pkgUrl -Method Head -Headers $hdr -TimeoutSec 20; $exists = ($head.StatusCode -eq 200) } catch { }
+            if ($exists) { $skip++; continue }
+
+            try {
+              New-Item -ItemType Directory -Force dl | Out-Null
+              $local = Join-Path 'dl' $a.name
+              if (-not (Test-Path $local)) {
+                Invoke-WebRequest -Uri $a.url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
+              }
+              Invoke-RestMethod -Uri $pkgUrl -Method Put -InFile $local -Headers $hdr -TimeoutSec 1800 | Out-Null
+              "  [ok] $($a.name)"
+              $ok++
+            } catch {
+              "  [fail] $($a.name): $($_.Exception.Message)"
+              $fail++
+            }
+          }
+          "[gitlab] 上传 $ok / 已存在 $skip / 失败 $fail"
+
+          # 建 release（已存在就忽略）
+          $body = @{ tag_name = $tag; name = "Atelier $tag"; description = "Domain artifacts and kernel runtime for $tag"; ref = 'master' } | ConvertTo-Json -Compress
+          try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60 | Out-Null; "[gitlab] release $tag 新建" }
+          catch { "[gitlab] release $tag 已存在" }
+
+          # 对账链接：先删掉不在本次清单里的，再补缺的。
+          $existing = @(); for ($page = 1; $page -le 5; $page++) {
+            $batch = @(); try { $batch = @(Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links?per_page=100&page=$page" -Headers $hdr -TimeoutSec 60) } catch { break }
+            if (-not $batch.Count) { break }
+            $existing += $batch
+          }
+          $names = @($wanted | ForEach-Object { $_.name })
+          $dropped = 0
+          foreach ($l in $existing) {
+            if ($l.link_type -ne 'package') { continue }          # 源码包等自动链接不动
+            if ($names -contains $l.name) { continue }
+            try {
+              Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links/$($l.id)" -Method Delete -Headers $hdr -TimeoutSec 60 | Out-Null
+              "  [drop] $($l.name)"
+              $dropped++
+            } catch { "  [warn] 删链接失败 $($l.name): $($_.Exception.Message)" }
+          }
+          $have = @($existing | ForEach-Object { $_.name })
+          foreach ($w in $wanted) {
+            if ($have -contains $w.name) { continue }
+            $lb = @{ name = $w.name; url = $w.url; link_type = 'package' } | ConvertTo-Json -Compress
+            try { Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag/assets/links" -Method Post -Headers $hdr -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($lb)) -TimeoutSec 60 | Out-Null }
+            catch { "  [warn] 加链接失败 $($w.name): $($_.Exception.Message)" }
+          }
+          "[gitlab] 链接：应有 $($names.Count) 个，删掉 $dropped 个多余"
+
+      # CNB：同名 release 下按 Gitea 的资产清单上传（overwrite）。
+      - name: Mirror to CNB
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:CNB_TOKEN) { "[cnb] 没有 token，跳过"; exit 0 }
+
+          $plan = Get-Content plan.json -Raw | ConvertFrom-Json
+          $tag = $plan.tag
+          $repo = $env:CNB_REPO
           $accept = 'application/vnd.cnb.api+json'
           $auth = @{ Authorization = "Bearer $($env:CNB_TOKEN)"; Accept = $accept }
 
-
-          $manifest = Invoke-RestMethod -Uri "$env:GITEA_URL/Atelier/dist-free/raw/branch/master/artifacts.free.json" -TimeoutSec 30
-          $kernel = $manifest.kernel_version
-          $tag = "v$kernel"
-          $repo = 'Atelier-2026/DomainFree'
-
-          function Get-OrCreateRelease($repo, $tag, $name, $desc) {
-            $list = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases" -Headers $auth -TimeoutSec 30
-            $hit = @($list) | Where-Object { $_.tag_name -eq $tag -or $_.tag -eq $tag } | Select-Object -First 1
-            if ($hit) { return $hit.id }
-            $body = @{ tag_name = $tag; name = $name; description = $desc } | ConvertTo-Json -Compress
-            try {
-              $r = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
-              return $r.id
-            } catch {
-              "create release failed: $($_.Exception.Message)"
-              return $null
-            }
+          $relId = $null
+          $list = @(Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases" -Headers $auth -TimeoutSec 30)
+          $hit = $list | Where-Object { $_.tag_name -eq $tag } | Select-Object -First 1
+          if ($hit) { $relId = $hit.id; "[cnb] 复用 release $tag ($relId)" }
+          else {
+            $body = @{ tag_name = $tag; name = "Atelier $tag"; description = "Domain artifacts and kernel runtime for $tag" } | ConvertTo-Json -Compress
+            $r = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
+            $relId = $r.id
+            "[cnb] 新建 release $tag ($relId)"
           }
+          if (-not $relId) { throw "CNB 上没有 $tag 这个 release，也没有建出来" }
 
-          $relId = Get-OrCreateRelease $repo $tag "Atelier $tag" "Collected domain artifacts for kernel $kernel"
-          "cnb release id: $relId"
-          if (-not $relId) { throw 'cannot resolve cnb release' }
-
+          $ok = 0; $fail = 0
           New-Item -ItemType Directory -Force dl | Out-Null
-          foreach ($p in $manifest.artifacts.PSObject.Properties) {
-            $asset = $p.Value.asset
-            $local = Join-Path 'dl' $asset
-            if (-not (Test-Path $local)) {
-              Invoke-WebRequest -Uri "$env:GITEA_URL/Atelier/dist-free/releases/download/$tag/$asset" -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
-            }
-            $size = (Get-Item $local).Length
-            $b = @{ asset_name = $asset; size = $size; overwrite = $true; ttl = 0 } | ConvertTo-Json -Compress
+          foreach ($a in $plan.assets) {
             try {
-              $u = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/asset-upload-url" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 60
-              # 这个 job 跑在 linux 上（pwsh），没有 curl.exe：用 Invoke-WebRequest 走 PUT 上传。
-              $put = Invoke-WebRequest -Uri $u.upload_url -Method Put -InFile $local -TimeoutSec 1800 -UseBasicParsing
-              if ($put.StatusCode -lt 200 -or $put.StatusCode -ge 300) { throw "upload HTTP $($put.StatusCode)" }
-              if ($u.verify_url) { try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
-              "  [ok] $($p.Name): $asset"
-            } catch { "  [fail] $($p.Name): $($_.Exception.Message)" }
-          }
-
-          # 内核运行时 + SDK 与 GitLab 侧保持一致（装机器要它，不能只有 GitLab 有）
-          $kh = @{ Authorization = "token $($env:GITEA_TOKEN)" }
-          $krel = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/core-kernel/releases?limit=1" -Headers $kh -TimeoutSec 30
-          $ktag = $krel[0].tag_name
-          "kernel release: $ktag ($($krel[0].assets.Count) 个资产)"
-          foreach ($ka in $krel[0].assets) {
-            if ($ka.name -like '*.sha256') { continue }
-            $klocal = Join-Path 'dl' "k-$($ka.name)"
-            try {
-              if (-not (Test-Path $klocal)) {
-                Invoke-WebRequest -Uri $ka.browser_download_url -Headers $kh -OutFile $klocal -TimeoutSec 1800
+              $local = Join-Path 'dl' $a.name
+              if (-not (Test-Path $local)) {
+                Invoke-WebRequest -Uri $a.url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
               }
-              $ksize = (Get-Item $klocal).Length
-              $kb = @{ asset_name = $ka.name; size = $ksize; overwrite = $true; ttl = 0 } | ConvertTo-Json -Compress
-              $ku = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/asset-upload-url" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($kb)) -TimeoutSec 60
-              $kput = Invoke-WebRequest -Uri $ku.upload_url -Method Put -InFile $klocal -TimeoutSec 1800 -UseBasicParsing
-              if ($kput.StatusCode -lt 200 -or $kput.StatusCode -ge 300) { throw "upload HTTP $($kput.StatusCode)" }
-              if ($ku.verify_url) { try { Invoke-RestMethod -Uri $ku.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
-              "  [ok] kernel: $($ka.name)"
-            } catch { "  [fail] kernel $($ka.name): $($_.Exception.Message)" }
+              $size = (Get-Item $local).Length
+              $b = @{ asset_name = $a.name; size = $size; overwrite = $true; ttl = 0 } | ConvertTo-Json -Compress
+              $u = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/asset-upload-url" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 60
+              $put = Invoke-WebRequest -Uri $u.upload_url -Method Put -InFile $local -TimeoutSec 1800 -UseBasicParsing
+              if ($put.StatusCode -lt 200 -or $put.StatusCode -ge 300) { throw "上传 HTTP $($put.StatusCode)" }
+              if ($u.verify_url) { try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
+              "  [ok] $($a.name)"
+              $ok++
+            } catch {
+              "  [fail] $($a.name): $($_.Exception.Message)"
+              $fail++
+            }
           }
+          "[cnb] 上传 $ok / 失败 $fail"
+          if ($fail -gt 0) { throw "有 $fail 个资产没传上去" }
