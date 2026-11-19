@@ -46,23 +46,14 @@ jobs:
           $ver = $tag.TrimStart('v')
           "[plan] 域产物 $tag：$((@($free.assets)).Count) 个资产"
 
+          # 只镜像本仓这一版 release 里的东西。内核运行时和 SDK 在 core-kernel 自己的
+          # release 里，跟本仓无关——跨仓合并会让镜像多出源仓根本没有的文件。
           $assets = @()
           foreach ($a in $free.assets) {
-            $assets += [pscustomobject]@{ name = $a.name; url = $a.browser_download_url; group = 'domain' }
+            $assets += [pscustomobject]@{ name = $a.name; url = $a.browser_download_url }
           }
-          # 内核运行时与 SDK：同名 tag；还没发就只镜像域产物。
-          try {
-            $k = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/core-kernel/releases/tags/$tag" -Headers $h -TimeoutSec 30
-            foreach ($a in $k.assets) {
-              $assets += [pscustomobject]@{ name = $a.name; url = $a.browser_download_url; group = 'kernel' }
-            }
-            "[plan] 内核 $tag：$((@($k.assets)).Count) 个资产"
-          } catch {
-            "[plan] 内核 $tag 还没有 release，先只镜像域产物"
-          }
-
           @{ tag = $tag; version = $ver; assets = $assets } | ConvertTo-Json -Depth 5 | Set-Content plan.json -Encoding UTF8
-          $assets | ForEach-Object { "  [$($_.group)] $($_.name)" }
+          $assets | ForEach-Object { "  $($_.name)" }
 
       # GitLab：包仓库按"域 + 域版本"存放，release 的链接要与 Gitea 完全一致（多的删、缺的补）。
       - name: Mirror to GitLab
@@ -195,4 +186,19 @@ jobs:
             }
           }
           "[cnb] 上传 $ok / 失败 $fail"
+
+          # 对账：源仓这一版没有的资产要删掉，否则镜像只会越堆越多。
+          $rel = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/tags/$tag" -Headers $auth -TimeoutSec 30
+          $wantNames = @($plan.assets | ForEach-Object { $_.name })
+          $dropped = 0
+          foreach ($x in @($rel.assets)) {
+            if ($wantNames -contains $x.name) { continue }
+            try {
+              Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/assets/$([string]$x.id)" -Method Delete -Headers $auth -TimeoutSec 30 | Out-Null
+              "  [drop] $($x.name)"
+              $dropped++
+            } catch { "  [warn] 删不掉 $($x.name): $($_.Exception.Message)" }
+          }
+          "[cnb] 删掉 $dropped 个源仓没有的资产"
+
           if ($fail -gt 0) { throw "有 $fail 个资产没传上去" }
