@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 90
     env:
       GITEA_URL: ${{ github.server_url }}
-      GITEA_TOKEN: ${{ secrets.ATELIER_PAT }}
+      GITEA_TOKEN: ${{ github.token }}
       GITLAB_TOKEN: ${{ secrets.ATELIER_GITLAB_TOKEN }}
       GITLAB_PROJECT: AtelierAll%2FDomainFree
       CNB_TOKEN: ${{ secrets.ATELIER_CNB_TOKEN }}
