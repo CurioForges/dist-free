@@ -8,6 +8,7 @@ name: Mirror free artifacts
 
 on:
   push:
+    branches: [master]
     paths:
       - 'artifacts.free.json'     # 一次收集结束
   workflow_dispatch:
