@@ -4,13 +4,6 @@
   "kernel_version": "0.0.6",
   "sdk_version": "0.0.6",
   "artifacts": {
-    "video": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.3",
-      "asset": "AtelierVideoPlugin-v0.0.6-k0.0.3-s0.0.3-700b56cf80648429d00447e0429de77ca2e291f0.zip",
-      "source_sha": "700b56cf80648429d00447e0429de77ca2e291f0",
-      "digest": "sha256:3c0a3f7b1a94931180a868964f60888071c1d2849e88057566f7264fe0e1b605"
-    },
     "web": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.6",
@@ -38,6 +31,13 @@
       "asset": "AtelierEngines-v0.0.21-k0.0.6-s0.0.6-481a1674fc3ef7434dc51be2db597c7b1c735552.zip",
       "source_sha": "481a1674fc3ef7434dc51be2db597c7b1c735552",
       "digest": "sha256:1bd3ad3e61e43b3dd877d8df0efd16f1c432a1e020ace8ea3824881188919f75"
+    },
+    "video": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.6",
+      "asset": "AtelierVideoPlugin-v0.0.7-k0.0.6-s0.0.6-0528019bc50a98b9dbd3e7a25ad9efc83d5fc563.zip",
+      "source_sha": "0528019bc50a98b9dbd3e7a25ad9efc83d5fc563",
+      "digest": "sha256:59fa619f23e64cff731bc852b3a63bf02d862a8980e4444b04ce255b09dca351"
     }
   }
 }
