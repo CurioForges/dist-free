@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "train": "0.0.5",
-  "kernel_version": "0.0.5",
-  "sdk_version": "0.0.5",
+  "train": "0.0.6",
+  "kernel_version": "0.0.6",
+  "sdk_version": "0.0.6",
   "artifacts": {
     "video": {
       "repo": "Atelier/dist-free",
@@ -34,10 +34,10 @@
     },
     "web": {
       "repo": "Atelier/dist-free",
-      "release": "v0.0.5",
-      "asset": "AtelierWeb-v0.0.15-k0.0.5-s0.0.5-186efca77164881234b22ca67af1bfdb23007470.zip",
-      "source_sha": "186efca77164881234b22ca67af1bfdb23007470",
-      "digest": "sha256:fbeecc633950f2b592e3f2dd257ffe5517d6fbc315b2b5d6c9f031bf130121bd"
+      "release": "v0.0.6",
+      "asset": "AtelierWeb-v0.0.16-k0.0.6-s0.0.6-0005a72e43b5beb71478b299ce453fcf6e5b4f99.zip",
+      "source_sha": "0005a72e43b5beb71478b299ce453fcf6e5b4f99",
+      "digest": "sha256:57d1d061bb457226fda154601436abc63d044ab71c75052141cdad0df01c66d6"
     }
   }
 }
