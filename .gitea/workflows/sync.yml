@@ -44,6 +44,11 @@ jobs:
             curl --config - --fail --silent --show-error --retry 2 --max-time 45 \
             "${GITHUB_SERVER_URL%/}/Atelier/ci-shared/raw/commit/94633529d8102d57a7362d95c6040e3eba090f73/tools/setup-pwsh-linux.sh" -o "$script"
           bash "$script"
+          echo "[tools] Fetching pinned release transfer helper"
+          printf 'header = "Authorization: token %s"\n' "$CI_TOOLS_TOKEN" |
+            curl --config - --fail --silent --show-error --retry 2 --max-time 45 \
+            "${GITHUB_SERVER_URL%/}/Atelier/ci-shared/raw/commit/2a2c261edd08cf1ecd5b38be1e534f1ba5ac3644/tools/release-transfer.ps1" -o "$RUNNER_TEMP/atelier-release-transfer.ps1"
+          echo "[tools] Release transfer helper ready"
 
       # 拉 Gitea 的最新版本：tag + 该 tag 下的全部资产。
       - name: Plan from Gitea
@@ -53,6 +58,7 @@ jobs:
           $h = @{ Authorization = "token $($env:GITEA_TOKEN)" }
 
           # 版本以域产物仓为准：内核先发、域后编，域产物仓的 tag 才是"这一版齐了"。
+          Write-Host "[gitea:list] Looking up the latest release"
           $list = Invoke-RestMethod -Uri "$env:GITEA_URL/api/v1/repos/Atelier/dist-free/releases?limit=1" -Headers $h -TimeoutSec 30
           $free = @($list)[0]
           if (-not $free) { throw 'dist-free 没有任何 release，无处可镜像' }
@@ -64,7 +70,7 @@ jobs:
           # release 里，跟本仓无关——跨仓合并会让镜像多出源仓根本没有的文件。
           $assets = @()
           foreach ($a in $free.assets) {
-            $assets += [pscustomobject]@{ name = $a.name; url = $a.browser_download_url }
+            $assets += [pscustomobject]@{ name = $a.name; url = $a.browser_download_url; size = $a.size }
           }
           @{ tag = $tag; version = $ver; assets = $assets } | ConvertTo-Json -Depth 5 | Set-Content plan.json -Encoding UTF8
           $assets | ForEach-Object { "  $($_.name)" }
@@ -76,6 +82,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if (-not $env:GITLAB_TOKEN) { "[gitlab] 没有 token，跳过"; exit 0 }
 
+          . (Join-Path $env:RUNNER_TEMP "atelier-release-transfer.ps1")
           $plan = Get-Content plan.json -Raw | ConvertFrom-Json
           $tag  = $plan.tag
           $proj = $env:GITLAB_PROJECT
@@ -99,21 +106,23 @@ jobs:
             $pkgUrl = "https://gitlab.com/api/v4/projects/$proj/packages/generic/$($t.package)/$($t.version)/$($a.name)"
             $wanted += [pscustomobject]@{ name = $a.name; url = "https://gitlab.com/$slug/-/packages/generic/$($t.package)/$($t.version)/$($a.name)" }
 
+            Write-Host "[gitlab:lookup] $($a.name)"
             $exists = $false
             try { $head = Invoke-WebRequest -Uri $pkgUrl -Method Head -Headers $hdr -TimeoutSec 20; $exists = ($head.StatusCode -eq 200) } catch { }
-            if ($exists) { $skip++; continue }
+            if ($exists) { Write-Host "[gitlab:skip] $($a.name) already exists"; $skip++; continue }
 
             try {
               New-Item -ItemType Directory -Force dl | Out-Null
               $local = Join-Path 'dl' $a.name
               if (-not (Test-Path $local)) {
-                Invoke-WebRequest -Uri $a.url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
+                Receive-CiReleaseAsset -Uri $a.url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -Path $local -Name $a.name -ExpectedBytes $a.size
               }
+              Write-Host "[gitlab:upload] $($a.name) bytes=$((Get-Item -LiteralPath $local).Length)"; $timer = [Diagnostics.Stopwatch]::StartNew()
               Invoke-RestMethod -Uri $pkgUrl -Method Put -InFile $local -Headers $hdr -TimeoutSec 1800 | Out-Null
-              "  [ok] $($a.name)"
+              Write-Host "[upload:done] $($a.name) elapsed=$([int]$timer.Elapsed.TotalSeconds)s"
               $ok++
             } catch {
-              "  [fail] $($a.name): $($_.Exception.Message)"
+              Write-Warning "[transfer:failed] $($a.name) type=$($_.Exception.GetType().Name)"
               $fail++
             }
           }
@@ -126,6 +135,7 @@ jobs:
 
           # 对账链接：先删掉不在本次清单里的，再补缺的。
           # 链接直接取自 release 对象：单独的分页接口多一次可失败的往返，读不到时还会静默变成"没有链接"。
+          Write-Host "[gitlab:links] Reconcile package links for $tag"
           $release = Invoke-RestMethod -Uri "https://gitlab.com/api/v4/projects/$proj/releases/$tag" -Headers $hdr -TimeoutSec 60
           $existing = @($release.assets.links)
           $names = @($wanted | ForEach-Object { $_.name })
@@ -155,6 +165,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if (-not $env:CNB_TOKEN) { "[cnb] 没有 token，跳过"; exit 0 }
 
+          . (Join-Path $env:RUNNER_TEMP "atelier-release-transfer.ps1")
           $plan = Get-Content plan.json -Raw | ConvertFrom-Json
           $tag = $plan.tag
           $repo = $env:CNB_REPO
@@ -184,18 +195,20 @@ jobs:
             try {
               $local = Join-Path 'dl' $a.name
               if (-not (Test-Path $local)) {
-                Invoke-WebRequest -Uri $a.url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -OutFile $local -TimeoutSec 1800
+                Receive-CiReleaseAsset -Uri $a.url -Headers @{ Authorization = "token $($env:GITEA_TOKEN)" } -Path $local -Name $a.name -ExpectedBytes $a.size
               }
               $size = (Get-Item $local).Length
+              Write-Host "[cnb:prepare] $($a.name) bytes=$size"; $timer = [Diagnostics.Stopwatch]::StartNew(); $stage = "prepare"
               $b = @{ asset_name = $a.name; size = $size; overwrite = $true; ttl = 0 } | ConvertTo-Json -Compress
               $u = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/$relId/asset-upload-url" -Method Post -Headers $auth -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 60
+              Write-Host "[cnb:upload] $($a.name)"; $stage = "upload"
               $put = Invoke-WebRequest -Uri $u.upload_url -Method Put -InFile $local -TimeoutSec 1800 -UseBasicParsing
               if ($put.StatusCode -lt 200 -or $put.StatusCode -ge 300) { throw "上传 HTTP $($put.StatusCode)" }
-              if ($u.verify_url) { try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { } }
-              "  [ok] $($a.name)"
+              if ($u.verify_url) { Write-Host "[cnb:verify] $($a.name)"; try { Invoke-RestMethod -Uri $u.verify_url -Method Post -Headers $auth -TimeoutSec 60 | Out-Null } catch { Write-Warning "[cnb:verify] $($a.name) type=$($_.Exception.GetType().Name)" } }
+              Write-Host "[upload:done] $($a.name) elapsed=$([int]$timer.Elapsed.TotalSeconds)s"
               $ok++
             } catch {
-              "  [fail] $($a.name): $($_.Exception.Message)"
+              Write-Warning "[transfer:failed] $($a.name) type=$($_.Exception.GetType().Name)"
               $fail++
             }
           }
@@ -203,6 +216,7 @@ jobs:
 
           # 对账：源仓这一版没有的资产要删掉，否则镜像只会越堆越多。
           $rel = Invoke-RestMethod -Uri "$env:CNB_API/$repo/-/releases/tags/$tag" -Headers $auth -TimeoutSec 30
+          Write-Host "[cnb:inventory] Reconcile attachments for $tag"
           $wantNames = @($plan.assets | ForEach-Object { $_.name })
           $dropped = 0
           foreach ($x in @($rel.assets)) {
