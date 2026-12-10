@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   mirror:
-    runs-on: linux-x64
+    runs-on: [local, linux-x64]
     timeout-minutes: 90
     env:
       GITEA_URL: ${{ github.server_url }}
