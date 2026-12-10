@@ -47,7 +47,7 @@ jobs:
           echo "[tools] Fetching pinned release transfer helper"
           printf 'header = "Authorization: token %s"\n' "$CI_TOOLS_TOKEN" |
             curl --config - --fail --silent --show-error --retry 2 --max-time 45 \
-            "${GITHUB_SERVER_URL%/}/Atelier/ci-shared/raw/commit/2a2c261edd08cf1ecd5b38be1e534f1ba5ac3644/tools/release-transfer.ps1" -o "$RUNNER_TEMP/atelier-release-transfer.ps1"
+            "${GITHUB_SERVER_URL%/}/Atelier/ci-shared/raw/commit/49b00d087abd5ac38a062f9d4fa063f8dbbf0ca5/tools/release-transfer.ps1" -o "$RUNNER_TEMP/atelier-release-transfer.ps1"
           echo "[tools] Release transfer helper ready"
 
       # 拉 Gitea 的最新版本：tag + 该 tag 下的全部资产。
