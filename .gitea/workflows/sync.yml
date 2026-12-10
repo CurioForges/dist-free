@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   mirror:
-    runs-on: windows-x64
+    runs-on: linux-x64
     timeout-minutes: 90
     env:
       GITEA_URL: ${{ github.server_url }}
@@ -32,6 +32,19 @@ jobs:
       CNB_API: https://api.cnb.cool
       CNB_REPO: Atelier-2026/DomainFree
     steps:
+      - name: Prepare PowerShell on Linux
+        shell: bash
+        env:
+          CI_TOOLS_TOKEN: ${{ secrets.ATELIER_PAT }}
+        run: |
+          set -euo pipefail
+          script=$(mktemp "$RUNNER_TEMP/atelier-setup-pwsh.XXXXXX")
+          trap 'rm -f -- "$script"' EXIT
+          printf 'header = "Authorization: token %s"\n' "$CI_TOOLS_TOKEN" |
+            curl --config - --fail --silent --show-error --retry 2 --max-time 45 \
+            "${GITHUB_SERVER_URL%/}/Atelier/ci-shared/raw/commit/94633529d8102d57a7362d95c6040e3eba090f73/tools/setup-pwsh-linux.sh" -o "$script"
+          bash "$script"
+
       # 拉 Gitea 的最新版本：tag + 该 tag 下的全部资产。
       - name: Plan from Gitea
         shell: pwsh
