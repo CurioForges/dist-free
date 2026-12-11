@@ -18,13 +18,6 @@
       "source_sha": "481a1674fc3ef7434dc51be2db597c7b1c735552",
       "digest": "sha256:1bd3ad3e61e43b3dd877d8df0efd16f1c432a1e020ace8ea3824881188919f75"
     },
-    "video": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.6",
-      "asset": "AtelierVideoPlugin-v0.0.7-k0.0.6-s0.0.6-0528019bc50a98b9dbd3e7a25ad9efc83d5fc563.zip",
-      "source_sha": "0528019bc50a98b9dbd3e7a25ad9efc83d5fc563",
-      "digest": "sha256:59fa619f23e64cff731bc852b3a63bf02d862a8980e4444b04ce255b09dca351"
-    },
     "scheduler": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.7",
@@ -38,6 +31,13 @@
       "asset": "AtelierWeb-v0.0.17-k0.0.7-s0.0.7-f2adfb7372d26590950a0489a98685fe3b565f25.zip",
       "source_sha": "f2adfb7372d26590950a0489a98685fe3b565f25",
       "digest": "sha256:bd034be2ef92c34db5aca5001a0454e486c3e5480d1d43a1b4181806b8c8c943"
+    },
+    "video": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.7",
+      "asset": "AtelierVideoPlugin-v0.0.8-k0.0.7-s0.0.7-5547a969b473e4dcbe5705ce001f3bcb6ec908a5.zip",
+      "source_sha": "5547a969b473e4dcbe5705ce001f3bcb6ec908a5",
+      "digest": "sha256:11a56f1601af11e946f543b5141a508314ba22ef59bd5917e6358d6250b6e8ba"
     }
   }
 }
