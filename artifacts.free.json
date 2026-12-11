@@ -1,23 +1,9 @@
 {
   "schema": 1,
-  "train": "0.0.6",
-  "kernel_version": "0.0.6",
-  "sdk_version": "0.0.6",
+  "train": "0.0.7",
+  "kernel_version": "0.0.7",
+  "sdk_version": "0.0.7",
   "artifacts": {
-    "web": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.6",
-      "asset": "AtelierWeb-v0.0.16-k0.0.6-s0.0.6-0005a72e43b5beb71478b299ce453fcf6e5b4f99.zip",
-      "source_sha": "0005a72e43b5beb71478b299ce453fcf6e5b4f99",
-      "digest": "sha256:57d1d061bb457226fda154601436abc63d044ab71c75052141cdad0df01c66d6"
-    },
-    "scheduler": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.6",
-      "asset": "AtelierScheduler-v0.0.13-k0.0.6-s0.0.6-4695055b7800ba7c24b345753b2491aec9d60f4f.zip",
-      "source_sha": "4695055b7800ba7c24b345753b2491aec9d60f4f",
-      "digest": "sha256:c5e95bf4f89c130ca1d038e446c7429b9e7ca38fb2ba5219fd8223f9df5f726c"
-    },
     "pipelines": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.6",
@@ -25,19 +11,33 @@
       "source_sha": "d4e7532c11ca4a30b40d3e997c7f5b5dde93e688",
       "digest": "sha256:762734b5ca4b3fc4aa0e33c890fc53d0030a9bd01cc2807be47aae43d7a1beca"
     },
-    "engines": {
+    "scheduler": {
       "repo": "Atelier/dist-free",
-      "release": "v0.0.6",
-      "asset": "AtelierEngines-v0.0.21-k0.0.6-s0.0.6-481a1674fc3ef7434dc51be2db597c7b1c735552.zip",
-      "source_sha": "481a1674fc3ef7434dc51be2db597c7b1c735552",
-      "digest": "sha256:1bd3ad3e61e43b3dd877d8df0efd16f1c432a1e020ace8ea3824881188919f75"
+      "release": "v0.0.7",
+      "asset": "AtelierScheduler-v0.0.14-k0.0.7-s0.0.7-de0f0cf17f6aea1a033b210ede0bf53d41b7ddce.zip",
+      "source_sha": "de0f0cf17f6aea1a033b210ede0bf53d41b7ddce",
+      "digest": "sha256:6485a84e04eb27c7d6565689491bfce0a31a429edf67ddee97e7a1f7c7a5dba6"
+    },
+    "web": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.7",
+      "asset": "AtelierWeb-v0.0.17-k0.0.7-s0.0.7-f2adfb7372d26590950a0489a98685fe3b565f25.zip",
+      "source_sha": "f2adfb7372d26590950a0489a98685fe3b565f25",
+      "digest": "sha256:bd034be2ef92c34db5aca5001a0454e486c3e5480d1d43a1b4181806b8c8c943"
     },
     "video": {
       "repo": "Atelier/dist-free",
-      "release": "v0.0.6",
-      "asset": "AtelierVideoPlugin-v0.0.7-k0.0.6-s0.0.6-0528019bc50a98b9dbd3e7a25ad9efc83d5fc563.zip",
-      "source_sha": "0528019bc50a98b9dbd3e7a25ad9efc83d5fc563",
-      "digest": "sha256:59fa619f23e64cff731bc852b3a63bf02d862a8980e4444b04ce255b09dca351"
+      "release": "v0.0.7",
+      "asset": "AtelierVideoPlugin-v0.0.8-k0.0.7-s0.0.7-5547a969b473e4dcbe5705ce001f3bcb6ec908a5.zip",
+      "source_sha": "5547a969b473e4dcbe5705ce001f3bcb6ec908a5",
+      "digest": "sha256:11a56f1601af11e946f543b5141a508314ba22ef59bd5917e6358d6250b6e8ba"
+    },
+    "engines": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.7",
+      "asset": "AtelierEngines-v0.0.22-k0.0.7-s0.0.7-07564f9f69e084dd3fcfdaa56faa71cd19b1ec37.zip",
+      "source_sha": "07564f9f69e084dd3fcfdaa56faa71cd19b1ec37",
+      "digest": "sha256:5741a6b3ed01aed8d0447950e89e72e2ee0c4a22656cdd170487e0341c46560f"
     }
   }
 }
