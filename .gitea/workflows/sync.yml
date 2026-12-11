@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   mirror:
-    runs-on: [local, linux-x64]
+    runs-on: local
     timeout-minutes: 90
     env:
       GITEA_URL: ${{ github.server_url }}
@@ -33,6 +33,7 @@ jobs:
       CNB_REPO: Atelier-2026/DomainFree
     steps:
       - name: Prepare PowerShell on Linux
+        if: runner.os == 'Linux'
         shell: bash
         env:
           CI_TOOLS_TOKEN: ${{ secrets.ATELIER_PAT }}
