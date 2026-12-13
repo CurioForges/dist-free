@@ -4,13 +4,6 @@
   "kernel_version": "0.0.8",
   "sdk_version": "0.0.8",
   "artifacts": {
-    "web": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.7",
-      "asset": "AtelierWeb-v0.0.17-k0.0.7-s0.0.7-f2adfb7372d26590950a0489a98685fe3b565f25.zip",
-      "source_sha": "f2adfb7372d26590950a0489a98685fe3b565f25",
-      "digest": "sha256:bd034be2ef92c34db5aca5001a0454e486c3e5480d1d43a1b4181806b8c8c943"
-    },
     "video": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.7",
@@ -38,6 +31,13 @@
       "asset": "AtelierScheduler-v0.0.15-k0.0.8-s0.0.8-c3f63fb3f51f609315edcb871e1e10fcd7961c92.zip",
       "source_sha": "c3f63fb3f51f609315edcb871e1e10fcd7961c92",
       "digest": "sha256:3591d2e0b163daa1295227b18d138aeb574e059811f9b20eeb59262d954b5852"
+    },
+    "web": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.8",
+      "asset": "AtelierWeb-v0.0.18-k0.0.8-s0.0.8-4bdfb5cbe90fee9a1633aa1b80232841521276e9.zip",
+      "source_sha": "4bdfb5cbe90fee9a1633aa1b80232841521276e9",
+      "digest": "sha256:5ca5b0621861b2806e38bee0925b51296704dc5b4ec401b1ceddab636a8f5162"
     }
   }
 }
