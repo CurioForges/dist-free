@@ -1,16 +1,9 @@
 {
   "schema": 1,
-  "train": "0.0.7",
-  "kernel_version": "0.0.7",
-  "sdk_version": "0.0.7",
+  "train": "0.0.8",
+  "kernel_version": "0.0.8",
+  "sdk_version": "0.0.8",
   "artifacts": {
-    "scheduler": {
-      "repo": "Atelier/dist-free",
-      "release": "v0.0.7",
-      "asset": "AtelierScheduler-v0.0.14-k0.0.7-s0.0.7-de0f0cf17f6aea1a033b210ede0bf53d41b7ddce.zip",
-      "source_sha": "de0f0cf17f6aea1a033b210ede0bf53d41b7ddce",
-      "digest": "sha256:6485a84e04eb27c7d6565689491bfce0a31a429edf67ddee97e7a1f7c7a5dba6"
-    },
     "web": {
       "repo": "Atelier/dist-free",
       "release": "v0.0.7",
@@ -38,6 +31,13 @@
       "asset": "AtelierPipelines-v0.0.13-k0.0.7-s0.0.7-64bc4214c7f42dc7c818747b31646ef7cf2cfd85.zip",
       "source_sha": "64bc4214c7f42dc7c818747b31646ef7cf2cfd85",
       "digest": "sha256:0b0b69155e3518e3c9fb06f550460ebe1349ba10316eed6cd1a8460b6afa61d5"
+    },
+    "scheduler": {
+      "repo": "Atelier/dist-free",
+      "release": "v0.0.8",
+      "asset": "AtelierScheduler-v0.0.15-k0.0.8-s0.0.8-c3f63fb3f51f609315edcb871e1e10fcd7961c92.zip",
+      "source_sha": "c3f63fb3f51f609315edcb871e1e10fcd7961c92",
+      "digest": "sha256:3591d2e0b163daa1295227b18d138aeb574e059811f9b20eeb59262d954b5852"
     }
   }
 }
